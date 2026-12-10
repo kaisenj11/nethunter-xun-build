@@ -29,11 +29,7 @@ jobs:
       - name: Apply NetHunter config changes
         run: |
           cd xun-kernel
-          echo 'CONFIG_CFG80211=y' >> arch/arm64/configs/gki_defconfig
-          echo 'CONFIG_MAC80211=y' >> arch/arm64/configs/gki_defconfig
-          echo 'CONFIG_RFKILL=y' >> arch/arm64/configs/gki_defconfig
-          echo 'CONFIG_BT_RFCOMM=y' >> arch/arm64/configs/gki_defconfig
-          echo 'CONFIG_BT_RFCOMM_TTY=y' >> arch/arm64/configs/gki_defconfig
+          printf '%s\n' 'CONFIG_CFG80211=y' 'CONFIG_MAC80211=y' 'CONFIG_RFKILL=y' 'CONFIG_BT_RFCOMM=y' 'CONFIG_BT_RFCOMM_TTY=y' >> arch/arm64/configs/gki_defconfig
           sed -i 's/^KMI_ENFORCED=1/KMI_ENFORCED=0/' build.config.gki.aarch64
 
       - name: Build kernel
@@ -49,7 +45,7 @@ jobs:
 
       - name: Package AnyKernel3 zip
         run: |
-          cd /home/runner/work/nethunter-xun-build/nethunter-xun-build 2>/dev/null || cd $GITHUB_WORKSPACE
+          cd $GITHUB_WORKSPACE
           git clone --depth 1 -b gki https://github.com/iDeadXD/Ai-AnyKernel3 anykernel
           cp xun-kernel/out/android13-5.15/dist/Image anykernel/Image
           cp xun-kernel/out/android13-5.15/dist/boot.img /tmp/NetHunter-xun-5.15-boot.img
@@ -58,30 +54,10 @@ jobs:
           zip -r9 /tmp/NetHunter-xun-5.15-${DATE}.zip . -x 'README' '*.zip'
           ls -lh /tmp/NetHunter-xun-5.15-${DATE}.zip /tmp/NetHunter-xun-5.15-boot.img
 
-      - name: Write NOTES.md
+      - name: Prepare NOTES.md
         run: |
           DATE=$(date +%Y%m%d)
-          cat > /tmp/NOTES.md <<'EOF'
-# NetHunter kernel for Xiaomi Redmi Pad SE (xun)
-
-Built from iDead-Project/ai-kernel_xiaomi_xun_5.15 (branch ai-kernel),
-GKI 5.15 android13, for HyperOS build AQ3A.240829.003 / OS2.0.209.0.VMUMIXM.
-
-## Matches
-- ROM/base: HyperOS (Android 15) on Redmi Pad SE (codename xun, model 23073RPBFL).
-- Kernel: 5.15.178-android13-8, aarch64.
-
-## If you pick a different ROM
-- Rebuild against that ROM's kernel source and defconfig.
-- Re-check CONFIG_CFG80211/CONFIG_MAC80211 and HID gadget options.
-- Rebuild any external Wi-Fi driver modules against the new kernel.
-
-## Flash later (do not flash now)
-- AnyKernel3 zip: flash via recovery sideload, or extract and fastboot flash boot boot.img.
-- Plain boot.img: fastboot flash boot NetHunter-xun-5.15-<date>.img
-- Keep a stock boot.img backup before flashing.
-EOF
-          cp /tmp/NOTES.md /tmp/NOTES-${DATE}.md
+          cp $GITHUB_WORKSPACE/NOTES.md /tmp/NOTES-${DATE}.md
 
       - name: Create GitHub Release
         env:
