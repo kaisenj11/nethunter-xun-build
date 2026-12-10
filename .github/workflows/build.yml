@@ -43,15 +43,13 @@ jobs:
           tail -80 /tmp/build.log
           exit $rc
 
-      - name: Upload build log on failure
+      - name: Post build log on failure
         if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tail -200 /tmp/build.log > build-failure.log || true
-          git config user.email "ci@example.com"
-          git config user.name "ci"
-          git add build-failure.log
-          git commit -m "build failure log" || true
-          git push "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:main || true
+          tail -200 /tmp/build.log > /tmp/failtail.txt
+          gh issue create --title "build failure log" --body-file /tmp/failtail.txt --repo ${{ github.repository }} || true
 
       - name: Inspect build output
         run: |
