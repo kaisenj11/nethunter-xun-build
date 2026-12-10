@@ -36,7 +36,22 @@ jobs:
         run: |
           cd xun-kernel
           export LTO=thin
-          BUILD_CONFIG=build.config.gki.aarch64 build/build.sh
+          set +e
+          BUILD_CONFIG=build.config.gki.aarch64 build/build.sh > /tmp/build.log 2>&1
+          rc=$?
+          echo "build rc=$rc"
+          tail -80 /tmp/build.log
+          exit $rc
+
+      - name: Upload build log on failure
+        if: failure()
+        run: |
+          tail -200 /tmp/build.log > build-failure.log || true
+          git config user.email "ci@example.com"
+          git config user.name "ci"
+          git add build-failure.log
+          git commit -m "build failure log" || true
+          git push "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:main || true
 
       - name: Inspect build output
         run: |
