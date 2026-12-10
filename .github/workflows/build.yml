@@ -31,7 +31,7 @@ jobs:
           BUILD_CONFIG=build.config.gki.aarch64 build/build.sh > /tmp/build.log 2>&1
           rc=$?
           echo "build rc=$rc"
-          tail -80 /tmp/build.log
+          tail -40 /tmp/build.log
           exit $rc
 
       - name: Post build log on failure
@@ -39,13 +39,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tail -200 /tmp/build.log > /tmp/failtail.txt 2>/dev/null || true
-          B64=$(base64 -w 0 /tmp/failtail.txt 2>/dev/null || true)
+          printf 'hello debug\n' > /tmp/debug.txt
+          B64=$(base64 -w 0 /tmp/debug.txt)
+          echo "B64=$B64"
           curl -s -X PUT \
             -H "Authorization: Bearer ${GH_TOKEN}" \
             -H "Accept: application/vnd.github+json" \
-            -d "{\"message\":\"build failure log\",\"content\":\"${B64}\"}" \
-            "https://api.github.com/repos/${{ github.repository }}/contents/build-failure.log" || true
+            -d "{\"message\":\"debug upload\",\"content\":\"${B64}\"}" \
+            "https://api.github.com/repos/${{ github.repository }}/contents/debug-upload.txt"
 
       - name: Inspect build output
         run: |
