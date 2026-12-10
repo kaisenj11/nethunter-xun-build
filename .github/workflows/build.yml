@@ -17,15 +17,6 @@ jobs:
         run: |
           git clone --depth 1 --branch ai-kernel https://github.com/iDead-Project/ai-kernel_xiaomi_xun_5.15.git xun-kernel
 
-      - name: Download AOSP clang r547379
-        run: |
-          cd xun-kernel
-          mkdir -p prebuilts/clang/host/linux-x86
-          cd prebuilts/clang/host/linux-x86
-          wget -q https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz
-          mkdir clang-r547379
-          tar -xf clang-r547379.tar.gz -C clang-r547379
-
       - name: Apply NetHunter config changes
         run: |
           cd xun-kernel
@@ -48,7 +39,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tail -200 /tmp/build.log > /tmp/failtail.txt
+          tail -200 /tmp/build.log > /tmp/failtail.txt 2>/dev/null || true
           gh issue create --title "build failure log" --body-file /tmp/failtail.txt --repo ${{ github.repository }} || true
 
       - name: Inspect build output
