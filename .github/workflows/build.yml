@@ -1,0 +1,97 @@
+name: Build NetHunter kernel (xun)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git wget curl zip python3 build-essential bc bison flex libssl-dev libncurses-dev
+
+      - name: Clone kernel source
+        run: |
+          git clone --depth 1 --branch ai-kernel https://github.com/iDead-Project/ai-kernel_xiaomi_xun_5.15.git xun-kernel
+
+      - name: Download AOSP clang r547379
+        run: |
+          cd xun-kernel
+          mkdir -p prebuilts/clang/host/linux-x86
+          cd prebuilts/clang/host/linux-x86
+          wget -q https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz
+          mkdir clang-r547379
+          tar -xf clang-r547379.tar.gz -C clang-r547379
+
+      - name: Apply NetHunter config changes
+        run: |
+          cd xun-kernel
+          echo 'CONFIG_CFG80211=y' >> arch/arm64/configs/gki_defconfig
+          echo 'CONFIG_MAC80211=y' >> arch/arm64/configs/gki_defconfig
+          echo 'CONFIG_RFKILL=y' >> arch/arm64/configs/gki_defconfig
+          echo 'CONFIG_BT_RFCOMM=y' >> arch/arm64/configs/gki_defconfig
+          echo 'CONFIG_BT_RFCOMM_TTY=y' >> arch/arm64/configs/gki_defconfig
+          sed -i 's/^KMI_ENFORCED=1/KMI_ENFORCED=0/' build.config.gki.aarch64
+
+      - name: Build kernel
+        run: |
+          cd xun-kernel
+          export LTO=thin
+          BUILD_CONFIG=build.config.gki.aarch64 build/build.sh
+
+      - name: Inspect build output
+        run: |
+          cd xun-kernel
+          ls -lh out/android13-5.15/dist/ | head -40
+
+      - name: Package AnyKernel3 zip
+        run: |
+          cd /home/runner/work/nethunter-xun-build/nethunter-xun-build 2>/dev/null || cd $GITHUB_WORKSPACE
+          git clone --depth 1 -b gki https://github.com/iDeadXD/Ai-AnyKernel3 anykernel
+          cp xun-kernel/out/android13-5.15/dist/Image anykernel/Image
+          cp xun-kernel/out/android13-5.15/dist/boot.img /tmp/NetHunter-xun-5.15-boot.img
+          DATE=$(date +%Y%m%d)
+          cd anykernel
+          zip -r9 /tmp/NetHunter-xun-5.15-${DATE}.zip . -x 'README' '*.zip'
+          ls -lh /tmp/NetHunter-xun-5.15-${DATE}.zip /tmp/NetHunter-xun-5.15-boot.img
+
+      - name: Write NOTES.md
+        run: |
+          DATE=$(date +%Y%m%d)
+          cat > /tmp/NOTES.md <<'EOF'
+# NetHunter kernel for Xiaomi Redmi Pad SE (xun)
+
+Built from iDead-Project/ai-kernel_xiaomi_xun_5.15 (branch ai-kernel),
+GKI 5.15 android13, for HyperOS build AQ3A.240829.003 / OS2.0.209.0.VMUMIXM.
+
+## Matches
+- ROM/base: HyperOS (Android 15) on Redmi Pad SE (codename xun, model 23073RPBFL).
+- Kernel: 5.15.178-android13-8, aarch64.
+
+## If you pick a different ROM
+- Rebuild against that ROM's kernel source and defconfig.
+- Re-check CONFIG_CFG80211/CONFIG_MAC80211 and HID gadget options.
+- Rebuild any external Wi-Fi driver modules against the new kernel.
+
+## Flash later (do not flash now)
+- AnyKernel3 zip: flash via recovery sideload, or extract and fastboot flash boot boot.img.
+- Plain boot.img: fastboot flash boot NetHunter-xun-5.15-<date>.img
+- Keep a stock boot.img backup before flashing.
+EOF
+          cp /tmp/NOTES.md /tmp/NOTES-${DATE}.md
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          DATE=$(date +%Y%m%d)
+          gh release create "v${DATE}" \
+            /tmp/NetHunter-xun-5.15-${DATE}.zip \
+            /tmp/NetHunter-xun-5.15-boot.img \
+            /tmp/NOTES-${DATE}.md \
+            --title "NetHunter kernel xun ${DATE}" \
+            --notes "NetHunter kernel build for Redmi Pad SE (xun)." \
+            --repo ${{ github.repository }}
