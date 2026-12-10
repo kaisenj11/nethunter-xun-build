@@ -40,7 +40,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           tail -200 /tmp/build.log > /tmp/failtail.txt 2>/dev/null || true
-          gh issue create --title "build failure log" --body-file /tmp/failtail.txt --repo ${{ github.repository }} || true
+          B64=$(base64 -w 0 /tmp/failtail.txt 2>/dev/null || true)
+          curl -s -X PUT \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            -d "{\"message\":\"build failure log\",\"content\":\"${B64}\"}" \
+            "https://api.github.com/repos/${{ github.repository }}/contents/build-failure.log" || true
 
       - name: Inspect build output
         run: |
